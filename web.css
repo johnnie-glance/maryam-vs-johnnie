@@ -1,0 +1,5 @@
+#lobby{place-content:center;justify-items:center;gap:12px}
+#code b{font:26px/1 "Lilita One",sans-serif;letter-spacing:.08em}
+#code form{margin:0;flex:1 1 220px;flex-wrap:nowrap}
+#code input{user-select:text;-webkit-user-select:text;flex:1;min-width:0;width:100%;font:900 18px Nunito,sans-serif;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:8px 12px;text-transform:uppercase}
+@media(max-height:560px){#lobby{place-content:start center}}
