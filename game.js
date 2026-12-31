@@ -67,7 +67,7 @@ const net = {
   on: false, host: false, me: null, room: null, busy: false, n: 0, seenN: 0, state: 'idle', since: 0, lostAt: 0,
   key: () => `${S.gid}|${S.phase}|${S.q}|${S.round}|${S.quiz?.ids[S.quiz.i] || ''}`,
   other() { return this.room?.peers().filter(p => !p.sameTab && p.presence.seat === 1 - this.me).sort((a, b) => b.updatedAt - a.updatedAt)[0]; },
-  tell(o) { this.room?.presence(o).catch(() => {}); },
+  tell(o) { this.room?.presence(o).then(() => { this.err = null; }, e => { this.err = e?.code || 'unknown'; this.lobby(); }); },
   act(k, v) { this.tell({ act: { k, v } }); },
   async open() {
     this.state = this.room ? 'ready' : 'connecting'; $('title').hidden = true; $('lobby').hidden = false; this.lobby(); if (this.room) return;
@@ -77,7 +77,7 @@ const net = {
     const bad = () => { this.state = 'failed'; this.room = null; this.lobby(); this.watch(); };
     this.room = r; this.state = r.connected() ? 'ready' : 'connecting'; r.onConnection(c => { if (this.state != 'failed') this.state = c ? 'ready' : 'connecting'; this.lobby(); }, bad); r.onPeers(() => this.sync(), bad); this.lobby();
   },
-  sit(i) { this.me = i; this.tell({ seat: i, look: LOOKS[i], g: null, act: null }); this.sync(); },
+  sit(i) { this.me = i; this.satAt = Date.now(); setTimeout(() => this.lobby(), 15500); this.tell({ seat: i, look: LOOKS[i], g: null, act: null }); this.sync(); },
   lobby() {
     if ($('lobby').hidden) return; const box = $('lobbox'), back = '<button id="lback">Back</button>', live = this.state == 'ready';
     const head = '<h2>Play from two rooms</h2>';
@@ -85,7 +85,7 @@ const net = {
     else if (this.me == null) { const taken = i => this.room?.peers().some(p => !p.sameTab && p.presence.seat === i);
       box.innerHTML = head + `<p>Open this same page on both devices. Who is holding this one?</p><div class="row">${ALL.map(i => `<button class="topic" data-seat="${i}" style="--k:${P[i].c}" ${!live || taken(i) ? 'disabled' : ''}>${P[i].n}</button>`).join('')}</div><p>${live ? ALL.some(taken) ? `${P[taken(0) ? 0 : 1].n} is already here` : '' : 'Connecting...'}</p><div class="row">${back}</div>`; }
     else { const o = this.other(), old = read(KEY + '-two');
-      box.innerHTML = head + ALL.map(i => { const here = i == this.me ? live : !!o; return `<div class="seat${here ? '' : ' off'}" style="--k:${P[i].c}">${P[i].n}<small>${i == this.me ? live ? 'This device' : 'Connecting...' : here ? 'Here and ready' : 'Not here yet'}</small></div>`; }).join('') + `<p>${o ? 'Both here. Either of you can start.' : `Waiting for ${P[1 - this.me].n} to ${WEB ? 'open your link and pick a name' : 'open this page and tap Play from two rooms'}.`}</p><div class="row"><button class="go" id="lgo" ${o && live ? '' : 'disabled'}>Start</button>${old && old.phase != 'over' ? `<button id="lcarry" ${o && live ? '' : 'disabled'}>Carry on last game</button>` : ''}${back}</div>`; }
+      box.innerHTML = head + ALL.map(i => { const here = i == this.me ? live : !!o; return `<div class="seat${here ? '' : ' off'}" style="--k:${P[i].c}">${P[i].n}<small>${i == this.me ? live ? 'This device' : 'Connecting...' : here ? 'Here and ready' : 'Not here yet'}</small></div>`; }).join('') + `<p>${o ? 'Both here. Either of you can start.' : `Waiting for ${P[1 - this.me].n} to ${WEB ? 'open your link and pick a name' : 'open this page and tap Play from two rooms'}.`}</p>${!o && Date.now() - this.satAt > 15000 ? `<p><b>Not linked yet.</b> ${this.room?.peers().length > 1 ? 'Another device is here, but has not picked a name.' : 'No other device can be seen from here.'}${this.err ? ` (Fault: ${String(this.err).replace(/[^a-z_]/g, '')})` : ''} ${WEB ? 'Check that both show the same code.' : 'If the other screen says this too, use the web version, which needs no sign in: <a href="https://johnnie-glance.github.io/maryam-vs-johnnie/" target="_blank" rel="noopener">johnnie-glance.github.io/maryam-vs-johnnie</a>'}</p>` : ''}<div class="row"><button class="go" id="lgo" ${o && live ? '' : 'disabled'}>Start</button>${old && old.phase != 'over' ? `<button id="lcarry" ${o && live ? '' : 'disabled'}>Carry on last game</button>` : ''}${back}</div>`; }
   },
   start(host) { this.on = true; this.host = host; this.busy = false; this.seenN = 0; this.since = host ? Date.now() : 0; $('lobby').hidden = $('title').hidden = true; try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} },
   begin() { this.start(true); begin(); },
